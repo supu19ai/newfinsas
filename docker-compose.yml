@@ -1,0 +1,112 @@
+services:
+
+  postgres:
+    image: postgres:16
+    container_name: finsa_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-finsa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-finsa123}
+      POSTGRES_DB: ${POSTGRES_DB:-platform}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          cpus: "0.03"
+          memory: 512M
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-finsa} -d ${POSTGRES_DB:-platform}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - finsa_net
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3
+    container_name: finsa_clickhouse
+    ports:
+      - "8123:8123"   # HTTP interface
+      - "19000:9000"  # Native TCP (Python clickhouse-driver) — host 9000 taken by Zscaler
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./clickhouse/users.d:/etc/clickhouse-server/users.d:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 2G
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+    networks:
+      - finsa_net
+
+  redpanda:
+    image: redpandadata/redpanda:v24.1.1
+    container_name: finsa_redpanda
+    command:
+      - redpanda
+      - start
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --schema-registry-addr internal://0.0.0.0:8081,external://0.0.0.0:18081
+      - --rpc-addr redpanda:33145
+      - --advertise-rpc-addr redpanda:33145
+      - --smp 1
+      - --memory 512M   # Redpanda internal allocator cap (stays under Docker 1G limit)
+      - --mode dev-container
+      - --default-log-level=warn
+    ports:
+      - "19092:19092"  # External Kafka (Python clients connect here)
+      - "18081:18081"  # Schema Registry
+      - "9644:9644"    # Admin API
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
+    deploy:
+      resources:
+        limits:
+          cpus: "0.03"
+          memory: 1G
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9644/v1/status/ready || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 20   # extra retries — 3% CPU makes startup slow
+    networks:
+      - finsa_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: finsa_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --save 60 1 --loglevel warning
+    deploy:
+      resources:
+        limits:
+          cpus: "0.03"
+          memory: 128M
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - finsa_net
+
+volumes:
+  postgres_data:
+  clickhouse_data:
+  redpanda_data:
+  redis_data:
+
+networks:
+  finsa_net:
+    driver: bridge

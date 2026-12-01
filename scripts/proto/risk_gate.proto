@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package finsas;
+
+service RiskGate {
+  rpc CheckOrder (OrderRequest) returns (OrderResponse);
+  rpc GetLimits  (Empty)        returns (LimitsResponse);
+}
+
+message OrderRequest {
+  string uii           = 1;
+  string strategy      = 2;
+  double signal        = 3;   // +1 long, -1 short
+  double quantity      = 4;   // number of units
+  double notional      = 5;   // USD notional
+  double confidence    = 6;
+}
+
+message OrderResponse {
+  bool   approved      = 1;
+  string reason        = 2;   // empty if approved
+  double adjusted_qty  = 3;   // may be reduced
+}
+
+message LimitsResponse {
+  double max_order_notional   = 1;
+  double max_position_notional = 2;
+  double daily_loss_limit     = 3;
+  double max_concentration    = 4;
+}
+
+message Empty {}

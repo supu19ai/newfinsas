@@ -1,0 +1,25 @@
+# Python
+.env
+.env.local
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+ui/.env.local
+
+# Data / ML artifacts
+data/
+feast_repo/
+
+# Editor
+.vscode/
+
+# Extracted docs (source files kept in Initial documents/)
+docx_extract.txt
+docx_full.txt

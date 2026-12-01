@@ -1,0 +1,11 @@
+<clickhouse>
+  <users>
+    <default>
+      <!-- Local dev: allow connections from any host (Docker bridge + localhost) -->
+      <networks>
+        <ip>::/0</ip>
+        <ip>0.0.0.0/0</ip>
+      </networks>
+    </default>
+  </users>
+</clickhouse>
